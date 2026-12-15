@@ -532,6 +532,7 @@ endif
 lint-repo: lint-repo-sh lint-repo-md lint-repo-yaml lint-repo-toolchains lint-repo-digests lint-tools ## Run every lint-repo-*, and lint-tools for tools/'s and scripts/' license headers
 
 lint-repo-sh: ## Lint every shell script
+	sh scripts/check-bats-negations.sh
 	git ls-files '*.sh' | xargs shellcheck -x
 
 # scripts/check-markdown-links.sh and scripts/check-claude-md.sh

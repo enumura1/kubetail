@@ -63,7 +63,9 @@ STUB
   [ ! -e "$key" ]
   [ ! -e "$(dirname "$key")" ]
   [ "$(cd "$dir" && ls | wc -l | tr -d ' ')" = 4 ]
-  ! ls "$dir" | grep -q '\.sig$'
+  files=$(ls "$dir")
+  run grep -q '\.sig$' <<<"$files"
+  [ "$status" -eq 1 ]
 }
 
 @test "a missing bundle fails before anything is signed" {
