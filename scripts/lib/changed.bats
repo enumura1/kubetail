@@ -335,6 +335,18 @@ scripts() {
   [ "$output" = $'scripts/check-go-fix.bats\nscripts/cover-changed.bats\nscripts/lib/changed.bats' ]
 }
 
+@test "bats_scope names only the bats files that source a changed .bash helper" {
+  scripts lib/shared.bash \
+    release.bats='. "$(dirname "$BATS_TEST_FILENAME")/lib/shared.bash"' \
+    lib/signing.bats='. "$(dirname "$BATS_TEST_FILENAME")/shared.bash"' \
+    direct.bats='source scripts/lib/shared.bash' \
+    lib/other.bats='. "$(dirname "$BATS_TEST_FILENAME")/not-shared.bash"' \
+    comment.bats='# . scripts/lib/shared.bash' install.bats
+  changed bats_scope scripts/lib/shared.bash
+  [ "$status" -eq 0 ]
+  [ "$output" = $'scripts/direct.bats\nscripts/lib/signing.bats\nscripts/release.bats' ]
+}
+
 @test "bats_scope names the bats file of a changed desktop script" {
   scripts install.sh install.bats
   mkdir -p "$repo/apps/desktop/scripts"
