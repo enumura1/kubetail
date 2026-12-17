@@ -157,15 +157,43 @@ desktop_host_reached() {
   has_code '^apps/desktop/src-tauri/|^local-server/proto/|^local-server/internal/app/layout/testdata/|^apps/desktop/src/lib/csp-violation-log[.]ts$'
 }
 
+# bats_helper_scope <path>: bats files that source a shared .bash helper.
+# Match the literal repo-relative or BATS_TEST_FILENAME-relative paths.
+bats_helper_scope() {
+  # shellcheck disable=SC2016 # Match literal shell syntax in Bats source lines.
+  git ls-files -z 'scripts/*.bats' 'apps/desktop/scripts/*.bats' |
+    xargs -0 awk -v helper="$1" '
+      /^[[:space:]]*(\.|source)[[:space:]]+/ {
+        sub(/^[[:space:]]*(\.|source)[[:space:]]+/, "")
+        sub(/[[:space:]]+$/, "")
+        if ($0 == helper || $0 == "\"" helper "\"" ||
+            $0 == "\"$root/" helper "\"" || $0 == "\"${root}/" helper "\"") {
+          print FILENAME
+          next
+        }
+        prefix = "\"$(dirname \"$BATS_TEST_FILENAME\")/"
+        if (FILENAME ~ /^scripts\/[^/]+$/) relative = substr(helper, length("scripts/") + 1)
+        else if (FILENAME ~ /^scripts\/lib\/[^/]+$/) relative = substr(helper, length("scripts/lib/") + 1)
+        else next
+        if ($0 == prefix relative "\"") print FILENAME
+      }
+    '
+}
+
 # bats_scope: the bats files that cover the changed scripts: <path>.bats for
 # each changed scripts/[lib/]<name>.sh, apps/desktop/scripts/<name>.sh or .bats
 # and, for a changed helper, for each script that sources it
 # (`. scripts/lib/<name>.sh`, `. "$root/scripts/lib/<name>.sh"`).
 bats_scope() {
   local f path
-  for f in $(grep -E '^(scripts/(lib/)?|apps/desktop/scripts/)[^/]+\.(sh|bats)$' <<<"$changed" || true); do
-    path=${f%.*}
-    echo "$path.bats"
-    grep -lE "^[[:space:]]*\. \"?(\\\$root/)?$path\.sh\"?$" scripts/*.sh scripts/lib/*.sh | sed 's/\.sh$/.bats/' || true
-  done | sort -u | existing || true
+  {
+    for f in $(grep -E '^(scripts/(lib/)?|apps/desktop/scripts/)[^/]+\.(sh|bats)$' <<<"$changed" || true); do
+      path=${f%.*}
+      echo "$path.bats"
+      grep -lE "^[[:space:]]*\. \"?(\\\$root/)?$path\.sh\"?$" scripts/*.sh scripts/lib/*.sh | sed 's/\.sh$/.bats/' || true
+    done
+    for f in $(grep -E '^scripts/lib/[^/]+\.bash$' <<<"$changed" || true); do
+      bats_helper_scope "$f"
+    done
+  } | sort -u | existing || true
 }
